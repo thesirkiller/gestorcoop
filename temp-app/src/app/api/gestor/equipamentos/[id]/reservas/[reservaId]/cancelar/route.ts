@@ -22,21 +22,31 @@ export async function POST(request: NextRequest, { params }: { params: { id: str
       return NextResponse.json({ success: false, error: `A reserva está em "${reserva.txt_status}" e não pode ser cancelada.` }, { status: 409 });
     }
 
+    const equipamento = await bubbleApi.getEquipamento(params.id);
+    if (!['Reservado', 'Disponível'].includes(equipamento.txt_status)) {
+      return NextResponse.json(
+        { success: false, error: `O equipamento está em "${equipamento.txt_status}" e a reserva não pode ser cancelada.` },
+        { status: 409 }
+      );
+    }
+
     await bubbleApi.atualizarReservaEquipamento(params.reservaId, {
       txt_status: 'Cancelada',
       date_cancelamento: new Date().toISOString(),
       txt_motivo_cancelamento: body.txt_motivo,
     });
 
-    const movimentacao = await bubbleApi.registrarMovimentacao({
-      fk_equipamento: params.id,
-      os_tipo_movimentacao: 'Cancelamento de reserva',
-      txt_novo_status: 'Disponível',
-      txt_justificativa: body.txt_motivo,
-      txt_observacoes: body.txt_observacoes,
-      txt_status_esperado: 'Reservado',
-      txt_chave_idempotencia: body.idempotency_key || `reserva-cancelar-${params.reservaId}`,
-    });
+    const movimentacao = equipamento.txt_status === 'Reservado'
+      ? await bubbleApi.registrarMovimentacao({
+          fk_equipamento: params.id,
+          os_tipo_movimentacao: 'Cancelamento de reserva',
+          txt_novo_status: 'Disponível',
+          txt_justificativa: body.txt_motivo,
+          txt_observacoes: body.txt_observacoes,
+          txt_status_esperado: 'Reservado',
+          txt_chave_idempotencia: body.idempotency_key || `reserva-cancelar-${params.reservaId}`,
+        })
+      : null;
 
     return NextResponse.json({ success: true, data: { reserva: { ...reserva, txt_status: 'Cancelada' }, movimentacao } });
   } catch (error) {

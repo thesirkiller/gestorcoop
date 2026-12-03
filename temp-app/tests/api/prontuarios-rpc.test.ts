@@ -1500,16 +1500,19 @@ test('listarIdsPacientesVinculadosAoCooperado: suporta status case-insensitive e
 
 test('rota /api/cooperado/agenda: paciente atribuído mas ausente no D1 e Bubble possui fallback resiliente', async () => {
   const pacId = 'pac_sem_d1_nem_bubble';
+  const hoje = new Date();
+  const dataInicioAtual = new Date(hoje.getFullYear(), hoje.getMonth(), 1).toISOString().slice(0, 10);
+  const dataFimAtual = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0).toISOString().slice(0, 10);
 
   // Cadastra plano no D1 vinculando o paciente
   inserir('planos_terapeuticos', {
     id: 'pln_sem_d1',
     paciente_id: pacId,
-    data_inicio: '2026-10-01',
-    data_fim: '2026-11-30',
+    data_inicio: dataInicioAtual,
+    data_fim: dataFimAtual,
     status: 'Ativo',
-    created_at: '2026-10-06 10:00:00',
-    updated_at: '2026-10-06 10:00:00',
+    created_at: `${dataInicioAtual} 10:00:00`,
+    updated_at: `${dataInicioAtual} 10:00:00`,
   });
 
   inserir('plano_terapeutico_metas', {
