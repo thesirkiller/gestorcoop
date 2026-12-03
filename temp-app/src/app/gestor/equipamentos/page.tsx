@@ -355,6 +355,23 @@ export default function GestorEquipamentos() {
     setIsRentalModalOpen(true);
   };
 
+  const handleOpenRentalFromReserva = (reserva: ReservaEquipamento) => {
+    setRentEquipId(reserva.fk_equipamento || '');
+    setRentPatId(reserva.fk_paciente || '');
+    setRentValor('');
+    setRentTipoCobranca('Somente mensalidade');
+    setRentDataInicio(
+      reserva.date_implantacao_prevista
+        ? reserva.date_implantacao_prevista.split('T')[0]
+        : new Date().toISOString().split('T')[0]
+    );
+    setRentDataFimPrevisto('');
+    setRentObservacoes(reserva.txt_observacoes || '');
+    setPatientSearch('');
+    setModalErrorMsg('');
+    setIsRentalModalOpen(true);
+  };
+
   const handleOpenHistorico = async (equipamento: Equipamento) => {
     if (!equipamento._id) return;
     setHistoricoEquipamento(equipamento);
@@ -1231,17 +1248,25 @@ export default function GestorEquipamentos() {
                               </span>
                             </td>
                             <td className="px-6 py-4 text-right">
-                              <button
-                                onClick={() => {
-                                  setReservaParaCancelar(r);
-                                  setCancelReservaMotivo('');
-                                  setModalErrorMsg('');
-                                }}
-                                className="text-rose-600 hover:text-rose-800 inline-flex items-center gap-1 text-xs font-bold hover:underline transition-colors"
-                              >
-                                <XCircle className="w-3 h-3" />
-                                Cancelar
-                              </button>
+                              <div className="inline-flex items-center gap-3">
+                                <button
+                                  onClick={() => handleOpenRentalFromReserva(r)}
+                                  className="text-indigo-600 hover:text-indigo-800 inline-flex items-center gap-1 text-xs font-bold hover:underline transition-colors"
+                                >
+                                  Implantar
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setReservaParaCancelar(r);
+                                    setCancelReservaMotivo('');
+                                    setModalErrorMsg('');
+                                  }}
+                                  className="text-rose-600 hover:text-rose-800 inline-flex items-center gap-1 text-xs font-bold hover:underline transition-colors"
+                                >
+                                  <XCircle className="w-3 h-3" />
+                                  Cancelar
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -2044,10 +2069,10 @@ export default function GestorEquipamentos() {
                 >
                   <option value="">Selecione o equipamento...</option>
                   {equipamentos
-                    .filter((e) => e.txt_status === 'Disponível')
+                    .filter((e) => e.txt_status === 'Disponível' || (fluxoV2Ativo && e.txt_status === 'Reservado'))
                     .map((e) => (
                       <option key={e._id} value={e._id}>
-                        {e.txt_nome} — S/N: {e.txt_numero_serie} ({formatCurrency(e.num_preco_padrao)})
+                        {e.txt_nome} — S/N: {e.txt_numero_serie} ({formatCurrency(e.num_preco_padrao)}){e.txt_status === 'Reservado' ? ' [Reservado]' : ''}
                       </option>
                     ))}
                 </select>

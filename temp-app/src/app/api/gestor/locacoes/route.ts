@@ -61,15 +61,17 @@ export async function POST(request: NextRequest) {
 
     let domicilioId = fk_domicilio as string | undefined;
     if (equipamentosV2Ativo && !domicilioId) {
-      const paciente = await bubbleApi.getPaciente(fk_paciente);
-      if (!paciente.txt_endereco) {
-        return NextResponse.json(
-          { success: false, error: 'O cliente precisa ter um endereço antes da implantação.' },
-          { status: 400 }
-        );
+      try {
+        const paciente = await bubbleApi.getPaciente(fk_paciente);
+        if (paciente.txt_endereco) {
+          const domicilio = await bubbleApi.obterOuCriarDomicilioAtivo(fk_paciente, paciente.txt_endereco);
+          domicilioId = domicilio._id;
+        }
+      } catch (domErr) {
+        // O Bubble pode recusar geo_endereco por falha/cota no Google Geocode;
+        // fk_domicilio é opcional na locação, então não bloqueamos a implantação.
+        console.warn('Aviso: Não foi possível vincular/criar domicílio automático na locação:', domErr);
       }
-      const domicilio = await bubbleApi.obterOuCriarDomicilioAtivo(fk_paciente, paciente.txt_endereco);
-      domicilioId = domicilio._id;
     }
 
     const chaveOperacao = idempotency_key || `implantacao-${fk_equipamento}-${date_inicio}-${fk_paciente}`;
@@ -131,6 +133,16 @@ export async function POST(request: NextRequest) {
         });
         if (created._id && movimentacao._id) {
           await bubbleApi.updateLocacao(created._id, { fk_movimentacao_implantacao: movimentacao._id });
+        }
+        try {
+          const reservas = await bubbleApi.getReservasEquipamento(fk_equipamento);
+          for (const reserva of reservas) {
+            if (reserva._id && reserva.txt_status === 'Ativa') {
+              await bubbleApi.atualizarReservaEquipamento(reserva._id, { txt_status: 'Convertida' });
+            }
+          }
+        } catch (resErr) {
+          console.warn('Aviso: Não foi possível encerrar reservas ativas após implantação:', resErr);
         }
         return NextResponse.json({ success: true, data: { ...created, fk_movimentacao_implantacao: movimentacao._id } });
       } catch (error) {
